@@ -8,14 +8,6 @@ On receive, the receiver oversamples `rx_serial` (`uio[0]`) at 16x, guards the a
 
 The register block is an APB slave the host reaches serially. Holding `csr_mode` (`uio[7]`) high, the host clocks a 12-bit frame of a read/write bit, a 3-bit address, and a data byte on `csr_sclk` and `csr_mosi`, MSB first. The `csr_pin_adapter` synchronizes the shift clock into the tile domain, assembles the frame, and issues one APB access into `apb_csr`. Keep `csr_mode` high for at least ten clocks after the last shift edge so the transaction lands. The registers turn on an internal loopback so the tile can exercise itself with no host, select even or odd parity, set a runtime baud divisor, and expose the FIFO status flags plus sticky error and overflow bits for readback. A read holds its byte on `uo_out` until `csr_mode` drops or the next frame starts.
 
-| Addr | Name | Access | Contents |
-|------|------|--------|----------|
-| 0 | `CTRL` | R/W | bit0 `loopback_en`, bit1 `parity_en`, bit2 `parity_odd` (a write clears the sticky `STATUS` bits) |
-| 1 | `STATUS` | R | bit0 `tx_full`, bit1 `tx_empty`, bit2 `rx_empty`, bit3 sticky `rx_error`, bit4 sticky `rx_overflow` |
-| 2 | `SCRATCH` | R/W | 8-bit scratch register |
-| 3 | `BAUD_LO` | R/W | baud divisor `[7:0]` |
-| 4 | `BAUD_HI` | R/W | baud divisor `[15:8]` |
-
 ## How to test
 
 The tile can verify itself with no external host. Shift a CSR write that sets `loopback_en` so `uart_tx` feeds `uart_rx` internally, push a byte through `ui_in` and `tx_push`, wait for `rx_empty` to go low, pulse `rx_pop`, and confirm the same byte reads back on `uo_out`. Shifting parity or baud-divisor writes first exercises those modes the same way.
